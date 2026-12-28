@@ -1,0 +1,36 @@
+name: Update Qwen cask
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 6 * * *"
+
+permissions:
+  contents: write
+
+concurrency: update-qwen-cask
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+      - run: python3 -B -m unittest discover -s tests
+      - name: Verify release checksums and update cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/update_cask.py
+      - name: Publish a new version when available
+        run: |
+          set -eu
+          file=Casks/deepseek-harness-qwen.rb
+          git diff --quiet -- "$file" && exit 0
+          ruby -c "$file"
+          git diff --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$file"
+          git commit -m "Update DeepSeek Harness Qwen cask"
+          git push origin HEAD:main
